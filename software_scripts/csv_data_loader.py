@@ -1,5 +1,4 @@
 import csv
-from ../database_operations import fetch_credentials
 
 def read_file(file_name):
     table_name = file_name[:file_name.rfind('.')] # Removes the .csv extension
@@ -62,7 +61,7 @@ cursor.execute(table_contents)
 
 # Clears the gpus table (if it exists) and creates a general table with the CSV contents
 cursor.execute("DROP TABLE IF EXISTS gpus")
-cursor.execute("CREATE TABLE gpus (names text, type text, g3dmark integer, pageurl text)")
+cursor.execute("CREATE TABLE gpus (card text, type text, g3dmark integer, pageurl text)")
 lines = 0
 
 read_file("../Dependencies/games.csv")

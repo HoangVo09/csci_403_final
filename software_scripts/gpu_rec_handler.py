@@ -9,12 +9,11 @@ def gpu_rec_handler():
             if (game == d):
                 break
             games.append(game)
-        
         for i in range(len(games)):
-            cursor.execute("SELECT names FROM gpus WHERE g3dmark > (SELECT min_gpu FROM games WHERE name = %(s)) ORDER BY g3dmark", games[i])
+            cursor.execute("SELECT card FROM gpus WHERE g3dmark > (SELECT min_gpu FROM games WHERE name = %(s)) ORDER BY g3dmark", games[i])
     if (selection == 1):
-        print("Input the GPU you would like to test")
-        cursor.execute("SELECT name FROM games WHERE min_g3d < (SELECT g3dmark FROM gpus WHERE names = %(s))" , games[i])
+        gpu = input("Input the GPU you would like to test")
+        cursor.execute("SELECT name FROM games WHERE min_g3d < (SELECT g3dmark FROM gpus WHERE card = %(s))" , gpu)
 
 if __name__ == "__main__":
     fetch_credentials()
