@@ -1,11 +1,33 @@
 import csv
+import getpass
+
+USE_PG8000 = True
+PSYCOPG_VERSION = 3
+
+# pg8000 is a "pure Python" database connector for PostgreSQL
+# Install pg8000: pip install pg8000
+# (May need to use pip3 instead of pip on some systems)
+# (May have to install some other way on some systems, e.g. apt on Ubuntu)
+# pg8000 is not installed (at the root level) on isengard.
+
+# psycopg and psycopg2 are database connectors that include binary components
+# written in another language, accessing PostgreSQL libraries.  These are both
+# installed on isengard.
+dbkey = 'dbname'
+if USE_PG8000:
+    dbkey = 'database'
+    import pg8000 as connector
+elif PSYCOPG_VERSION == 3:
+    import psycopg as connector
+elif PSYCOPG_VERSION == 2:
+    import psycopg2 as connector
 
 def read_file(file_name):
     table_name = file_name[:file_name.rfind('.')] # Removes the .csv extension
     lines = 0
     if table_name == "games":
         total_attributes = 25
-    elif table_name == "gpus":
+    if table_name == "gpus":
         total_attributes = 4
         
     with open(file_name, "r", newline="") as file:
@@ -42,10 +64,23 @@ def insert_row(attributes, table_name):
         """
     elif table_name == "gpus":
         query = "INSERT INTO gpus VALUES (%s, %s, %s, %s)"
-    else:
-        raise ValueError("Unknown table: " + table_name)
-
     cursor.execute(query, attributes)
+
+login = input('Login username: ')
+secret = getpass.getpass()
+
+credentials = {'user'    : login,
+            'password': secret, 
+            dbkey     : 'csci403',
+            'host'    : 'ada.mines.edu'}
+
+db = connector.connect(**credentials)
+
+cursor = db.cursor()
+
+#Assigns the role for the system to publish data
+cursor.execute("SET search_path TO group5;")
+cursor.execute("SET ROLE group5;")
 
 # Clears the games table (if it exists) and creates a general table with the CSV contents
 cursor.execute("DROP TABLE IF EXISTS games")
@@ -62,10 +97,8 @@ cursor.execute(table_contents)
 # Clears the gpus table (if it exists) and creates a general table with the CSV contents
 cursor.execute("DROP TABLE IF EXISTS gpus")
 cursor.execute("CREATE TABLE gpus (card text, type text, g3dmark integer, pageurl text)")
-lines = 0
 
-read_file("../Dependencies/games.csv")
-read_file("../Dependencies/gpus.csv")
-
+read_file("games.csv")
+read_file("gpus.csv")
 # Commits the final database object
 db.commit()
