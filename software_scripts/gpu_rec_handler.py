@@ -36,8 +36,17 @@ cursor.execute("SET ROLE group5;")
 
 exit_loop = 'n'
 
-print("Welcome! \nWould you like to see which GPUs can run a specific game? Enter 0 \nAlternatively, would you like to see which games can be run on a specific GPU? Enter 1")
+game_results = []
+gpu_results = []
+gpu = ""
+
 while (exit_loop != USER_EXIT):
+    print("""\n\nWelcome!
+    Would you like to see which GPUs can run a specific game? Enter 0 
+    Alternatively, would you like to see which games can be run on a specific GPU? Enter 1
+    Would you like to save/view your configuration? Enter 2
+    Would you like to delete your configuration? Enter 3
+    Would you like to exit? Enter 4""")
     selection = input("Selection: ")
     if (int(selection) == 0):
         games = []
@@ -47,25 +56,46 @@ while (exit_loop != USER_EXIT):
             if (game == LIST_TERMINATOR):
                 break
             games.append(game)
-
-        query = "SELECT card FROM gpus WHERE g3dmark > (SELECT min_gpu_g3d FROM games WHERE name = %s) ORDER BY g3dmark;"
-        for(game) in games:
-            cursor.execute(query, [game])
-        gpu_results = cursor.fetchall()
-        for (card) in gpu_results:
-            print(card)
+        if(len(games) != 0):
+            query = "SELECT card FROM gpus WHERE g3dmark > (SELECT min_gpu_g3d FROM games WHERE name = %s) ORDER BY g3dmark;"
+            for(game) in games:
+                cursor.execute(query, [game])
+            gpu_results = cursor.fetchall()
+            for card in gpu_results:
+                print(card[0])
 
     elif (int(selection) == 1):
-        print("For dedicated NVIDIA or AMD GPUs enter the model (e.g GEFORCE RTX 5090, Radeon RX 6700 XT)")
-        print("If you are testing a laptop GPU, append Laptop GPU to your model")
+        print("""For dedicated NVIDIA or AMD GPUs enter the model (e.g GeForce RTX 5090, Radeon RX 6700 XT)
+        If you are testing a laptop GPU, append Laptop GPU to your model""")
         gpu = input("Input the GPU you would like to test: ")
         query = "SELECT name FROM games WHERE min_gpu_g3d < (SELECT g3dmark FROM gpus WHERE card = %s);"
         cursor.execute(query, [gpu])
         game_results = cursor.fetchall()
-        for (name) in game_results:
-            print(name)
+        for name in game_results:
+            print(name[0])
+
+    elif (int(selection) == 2):
+        print("Would you like to save (s) or view (v)")
+        option = input("Choice: ")
+        if (option == 's'):
+            query = "SELECT g3dmark FROM gpus WHERE card = %s;"
+            cursor.execute(query, [gpu])
+            g3dmark = cursor.fetchone()
+            update = """INSERT INTO user_configs (user_id, gpu, g3dmark) VALUES (%s, %s, %s) 
+            ON CONFLICT (user_id) DO UPDATE SET gpu = EXCLUDED.gpu, g3dmark = EXCLUDED.g3dmark"""
+            cursor.execute(update, (login,gpu,g3dmark[0]))
+            db.commit()
+        if (option == 'v'):
+            query = "SELECT * FROM user_configs WHERE user_id = %s;"
+            cursor.execute(query, [login])
+            result = cursor.fetchone()
+            print(result)
+    elif (int(selection) == 3):
+        cursor.execute("DELETE FROM user_configs WHERE user_id = %s", [login])
+        print("Removed user information from database")
+    elif (int(selection) == 4):
+        exit_loop = y
     else:
-        retry = input("Invalid selection entered, would you like to try again? \n Enter (y/N) ")
+        retry = input("\nInvalid selection entered, would you like to try again? \n Enter (y/N) ")
         if (retry == USER_EXIT):
             exit_loop = 'y'
-    exit_loop = 'y'

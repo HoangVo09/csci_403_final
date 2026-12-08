@@ -1,6 +1,9 @@
 import csv
 import getpass
 
+GAMES_CSV_FILE_PATH = "games.csv"
+GPUS_CSV_FILE_PATH = "gpus.csv"
+
 USE_PG8000 = True
 PSYCOPG_VERSION = 3
 
@@ -91,14 +94,14 @@ table_contents = """CREATE TABLE games (name text, release_year integer, steam_a
         fps_1080p_high_gtx_1660_super integer, fps_1080p_high_rtx_3060 integer, fps_1080p_high_rx_7600 integer,
         fps_1080p_high_rtx_4060 integer, fps_1080p_high_rtx_5060 integer, fps_1080p_high_rtx_4070 integer, 
         fps_1080p_high_rx_7800_xt integer, fps_1080p_high_rtx_5070 integer, fps_1080p_high_rtx_4090 integer, 
-        pageurl text)"""
+        pageurl text, PRIMARY KEY (name, pageurl))"""
 cursor.execute(table_contents)
 
 # Clears the gpus table (if it exists) and creates a general table with the CSV contents
 cursor.execute("DROP TABLE IF EXISTS gpus")
-cursor.execute("CREATE TABLE gpus (card text, type text, g3dmark integer, pageurl text)")
+cursor.execute("CREATE TABLE gpus (card text, type text, g3dmark integer, pageurl text, PRIMARY KEY(card, pageurl))")
 
-read_file("games.csv")
-read_file("gpus.csv")
+read_file(GAMES_CSV_FILE_PATH)
+read_file(GPUS_CSV_FILE_PATH)
 # Commits the final database object
 db.commit()
