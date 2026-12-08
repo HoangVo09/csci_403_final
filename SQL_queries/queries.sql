@@ -12,7 +12,7 @@ WITH yearly AS (
         AVG(min_gpu_g3d)        AS avg_min_gpu,
         AVG(rec_gpu_g3d)        AS avg_rec_gpu
     FROM games
-    WHERE release_year BETWEEN %s AND %s
+    WHERE release_year BETWEEN '%s' AND '%s' -- user input years
     GROUP BY release_year
 )
 SELECT
@@ -44,14 +44,30 @@ ORDER BY release_year;
 -- recommended averages rest on few games.
 
 -- RESULT (select years, parameters 2005 and 2026):
--- Year | Games | avg min G3D | 3-yr avg | YoY%  | x vs 2005 | avg rec G3D
--- 2005 | 149   | 650         | 650      | n/a   | 1.0       | 641
--- 2010 | 283   | 551         | 583      | -12.3 | 0.8       | 1931
--- 2015 | 1192  | 891         | 726      | 33.0  | 1.4       | 3285
--- 2016 | 1499  | 1480        | 1014     | 66.0  | 2.3       | 3912
--- 2020 | 859   | 2201        | 2020     | 2.5   | 3.4       | 6760
--- 2023 | 733   | 3679        | 3231     | 11.1  | 5.7       | 9458
--- 2026 | 481   | 6243        | 5211     | 22.4  | 9.6       | 13765
+-- release_year | game_count | rec_sample_size | avg_min_gpu | min_gpu_3yr_avg | min_gpu_yoy_pct | min_gpu_x_vs_2005 | avg_rec_gpu 
+--------------+------------+-----------------+-------------+-----------------+-----------------+-------------------+-------------
+--         2005 |        149 |              22 |         650 |             650 |                 |               1.0 |         641
+--         2006 |        175 |              25 |         571 |             611 |           -12.1 |               0.9 |         888
+--         2007 |        177 |              33 |         787 |             669 |            37.8 |               1.2 |        3017
+--         2008 |        215 |              40 |         571 |             643 |           -27.5 |               0.9 |         986
+--         2009 |        300 |              57 |         628 |             662 |            10.1 |               1.0 |        1303
+--         2010 |        283 |              52 |         551 |             583 |           -12.3 |               0.8 |        1931
+--         2011 |        351 |              71 |         653 |             611 |            18.5 |               1.0 |        2038
+--         2012 |        453 |             110 |         721 |             642 |            10.4 |               1.1 |        2090
+--         2013 |        586 |             194 |         615 |             663 |           -14.7 |               0.9 |        2031
+--         2014 |        847 |             271 |         670 |             669 |             8.9 |               1.0 |        2448
+--         2015 |       1192 |             349 |         891 |             726 |            33.0 |               1.4 |        3285
+--         2016 |       1499 |             462 |        1480 |            1014 |            66.0 |               2.3 |        3912
+--         2017 |       1427 |             517 |        1642 |            1337 |            11.0 |               2.5 |        5075
+--         2018 |       1240 |             493 |        1711 |            1611 |             4.2 |               2.6 |        5811
+--         2019 |       1117 |             523 |        2148 |            1834 |            25.6 |               3.3 |        6431
+--         2020 |        859 |             434 |        2201 |            2020 |             2.5 |               3.4 |        6760
+--         2021 |        786 |             421 |        2704 |            2351 |            22.9 |               4.2 |        7465
+--         2022 |        691 |             406 |        3311 |            2739 |            22.4 |               5.1 |        8514
+--         2023 |        733 |             448 |        3679 |            3231 |            11.1 |               5.7 |        9458
+--         2024 |        804 |             473 |        4287 |            3759 |            16.5 |               6.6 |       10350
+--         2025 |        695 |             421 |        5102 |            4356 |            19.0 |               7.8 |       12270
+--         2026 |        481 |             305 |        6243 |            5211 |            22.4 |               9.6 |       13765
 
 -- Takeaway: minimum requirements were flat from 2005 to 2014 (0.8x to 1.2x of
 -- the 2005 level), took off in 2016, and reached 9.6x the 2005 level by 2026.
@@ -81,7 +97,7 @@ scored AS (
         CASE WHEN g.g3dmark >= f.rec_gpu_g3d THEN 1 ELSE 0 END AS rule_says_ok,
         CASE WHEN f.fps >= 60 THEN 1 ELSE 0 END                AS actually_60fps
     FROM fps_long f
-    JOIN gpus g ON g.names = f.gpu_name
+    JOIN gpus g ON g.card = f.gpu_name
     WHERE f.rec_gpu_g3d IS NOT NULL
       AND f.release_year BETWEEN 2005 AND 2026
       AND f.fps > 0
@@ -109,11 +125,10 @@ SELECT
 FROM per_gpu
 ORDER BY gpu_g3d;
 
--- Purpose: baseline for the ML model. Tests the simple rule "a GPU can run a
--- game if its G3DMark >= the game's recommended G3DMark" against measured FPS,
--- treating 60 FPS at 1080p High as playable, as anything less approaches console
--- gaming (suboptimal). Shows where the rule fails and why predicting an
--- FPS value (Random Forest) adds value over a yes/no rule.
+-- Purpose: Tests the simple rule "a GPU can run a game if its G3DMark >= the game's
+-- recommended G3DMark" against measured FPS, treating 60 FPS at 1080p High as playable,
+-- as anything less approaches console gaming (suboptimal). Shows where the rule fails
+-- and why predicting an FPS value (Random Forest) adds value over a yes/no rule.
 
 -- Design: CTE fps_long changes the 12 FPS columns into one row per game and GPU
 -- with UNION ALL (SQL version of the pandas melt in database.py). CTE scored joins
@@ -124,19 +139,20 @@ ORDER BY gpu_g3d;
 -- accuracy, and SUM() OVER () attaches overall accuracy to every row.
 
 -- RESULT (6,127 games per GPU, 73,524 game-GPU pairs, overall accuracy 94.5%):
--- GPU                    | G3D   | Acc % | False pos % | False neg %
--- Intel Iris Xe          | 2610  | 77.7  | 18.1        | 4.1
--- Radeon 780M            | 6866  | 91.7  | 2.1         | 6.2
--- GeForce GTX 1650       | 7873  | 89.1  | 1.5         | 9.4
--- GeForce GTX 1660 SUPER | 12683 | 93.3  | 3.9         | 2.7
--- Radeon RX 7600         | 16548 | 92.6  | 6.8         | 0.6
--- GeForce RTX 3060       | 17008 | 94.0  | 5.7         | 0.3
--- GeForce RTX 4060       | 19530 | 98.1  | 1.3         | 0.6
--- GeForce RTX 5060       | 20836 | 98.5  | 0.7         | 0.9
--- Radeon RX 7800 XT      | 24322 | 99.4  | 0.1         | 0.5
--- GeForce RTX 4070       | 26918 | 99.9  | 0.0         | 0.1
--- GeForce RTX 5070       | 28771 | 99.9  | 0.0         | 0.0
--- GeForce RTX 4090       | 38081 | 100.0 | 0.0         | 0.0
+--        gpu_name        | gpu_g3d | n_games | rule_accuracy_pct | false_pos_pct | false_neg_pct | worst_rank | overall_accuracy_pct 
+------------------------+---------+---------+-------------------+---------------+---------------+------------+----------------------
+-- Intel Iris Xe          |    2610 |    6127 |              77.7 |          18.1 |           4.1 |          1 |                 94.5
+-- Radeon 780M            |    6866 |    6127 |              91.7 |           2.1 |           6.2 |          3 |                 94.5
+-- GeForce GTX 1650       |    7873 |    6127 |              89.1 |           1.5 |           9.4 |          2 |                 94.5
+-- GeForce GTX 1660 SUPER |   12683 |    6127 |              93.3 |           3.9 |           2.7 |          5 |                 94.5
+-- Radeon RX 7600         |   16548 |    6127 |              92.6 |           6.8 |           0.6 |          4 |                 94.5
+-- GeForce RTX 3060       |   17008 |    6127 |              94.0 |           5.7 |           0.3 |          6 |                 94.5
+-- GeForce RTX 4060       |   19530 |    6127 |              98.1 |           1.3 |           0.6 |          7 |                 94.5
+-- GeForce RTX 5060       |   20836 |    6127 |              98.5 |           0.7 |           0.9 |          8 |                 94.5
+-- Radeon RX 7800 XT      |   24322 |    6127 |              99.4 |           0.1 |           0.5 |          9 |                 94.5
+-- GeForce RTX 4070       |   26918 |    6127 |              99.9 |           0.0 |           0.1 |         10 |                 94.5
+-- GeForce RTX 5070       |   28771 |    6127 |              99.9 |           0.0 |           0.0 |         11 |                 94.5
+-- GeForce RTX 4090       |   38081 |    6127 |             100.0 |           0.0 |           0.0 |         12 |                 94.5
 
 -- Takeaway: overall accuracy is inflated by high-end GPUs where almost every game
 -- clears 60 FPS. The rule is weakest on low-end cards: on Iris Xe it over-promises
@@ -153,7 +169,7 @@ WITH target AS (
         COALESCE(rec_gpu_g3d, min_gpu_g3d) AS required_g3d,
         CASE WHEN rec_gpu_g3d IS NULL THEN 'minimum' ELSE 'recommended' END AS spec_used
     FROM games
-    WHERE name ILIKE %s -- user input game name
+    WHERE name ILIKE '%s' -- user input game name
     ORDER BY LENGTH(name), release_year DESC
     LIMIT 1
 ),
@@ -162,11 +178,11 @@ candidates AS (
         t.name           AS game,
         t.spec_used,
         t.required_g3d,
-        g.names          AS gpu,
+        g.card          AS gpu,
         g.type,
         g.g3dmark,
         ROUND(CAST(100.0 * (g.g3dmark - t.required_g3d) / t.required_g3d AS NUMERIC), 1) AS headroom_pct,
-        ROW_NUMBER() OVER (PARTITION BY g.type ORDER BY g.g3dmark ASC, g.names) AS pick_rank
+        ROW_NUMBER() OVER (PARTITION BY g.type ORDER BY g.g3dmark ASC, g.card) AS pick_rank
     FROM gpus g
     JOIN target t ON g.g3dmark >= t.required_g3d
     WHERE g.type IN ('Desktop', 'Mobile')
@@ -190,14 +206,15 @@ ORDER BY type, pick_rank;
 -- headroom_pct shows how far each card exceeds the requirement. GPUs with type
 -- Unknown are excluded.
 
--- RESULT (parameter '%cyberpunk 2077%', recommended G3DMark 13352):
--- Type    | Rank | GPU                                      | G3D   | Headroom %
--- Desktop | 1    | Intel Arc A770                           | 13352 | 0.0
--- Desktop | 2    | Radeon RX 5600 XT                        | 13415 | 0.5
--- Desktop | 3    | GeForce GTX 1070                         | 13507 | 1.2
--- Mobile  | 1    | GeForce RTX 2070 Super with Max-Q Design | 13427 | 0.6
--- Mobile  | 2    | GeForce RTX 2080 Super with Max-Q Design | 13522 | 1.3
--- Mobile  | 3    | Radeon RX 6700M                          | 13617 | 2.0
+-- RESULT (parameter '%Red Dead Redemption 2%'):
+--         game          |  spec_used  | required_g3d |  type   | pick_rank |                  gpu                  | g3dmark | headroom_pct 
+-----------------------+-------------+--------------+---------+-----------+---------------------------------------+---------+--------------
+-- Red Dead Redemption 2 | recommended |         8540 | Desktop |         1 | Radeon RX 480                         |    8540 |          0.0
+-- Red Dead Redemption 2 | recommended |         8540 | Desktop |         2 | Intel Arc B370 GPU                    |    8755 |          2.5
+-- Red Dead Redemption 2 | recommended |         8540 | Desktop |         3 | Radeon RX 580                         |    8791 |          2.9
+-- Red Dead Redemption 2 | recommended |         8540 | Mobile  |         1 | GeForce GTX 1660 Ti with Max-Q Design |    8616 |          0.9
+-- Red Dead Redemption 2 | recommended |         8540 | Mobile  |         2 | Radeon RX 5600M                       |    8789 |          2.9
+-- Red Dead Redemption 2 | recommended |         8540 | Mobile  |         3 | Quadro P4000 with Max-Q Design        |    9083 |          6.4
 
 -- Note: a game with only a minimum spec (for example '%portal 2%') returns
 -- spec_used = 'minimum' and very old cards. No matching game returns zero rows.
@@ -208,7 +225,7 @@ ORDER BY type, pick_rank;
 -- Query 4: Game library coverage by GPU tier
 WITH desktop_tiers AS (
     SELECT
-        names,
+        card,
         g3dmark,
         NTILE(5) OVER (ORDER BY g3dmark) AS tier
     FROM gpus
@@ -280,3 +297,45 @@ ORDER BY tier;
 -- about 89% of 2020-2026 titles; the rest of tier 5 adds only the last 10.7
 -- points. Once a card clears the requirement, expected FPS matters more, which
 -- is what the prediction model estimates.
+
+
+
+
+-- Optimization: indexing for Query 4
+
+-- Index: partial covering index on games
+CREATE INDEX idx_games_year_rec
+    ON games (release_year, rec_gpu_g3d)
+    WHERE rec_gpu_g3d IS NOT NULL;
+
+-- Purpose: Query 4 is the most expensive query. Its CTE uses correlated subqueries,
+-- so for every GPU tier the database rescans the games table twice (weakest card, 
+-- strongest card), plus once for the total. Without an index each scan reads every
+-- game row to apply the 2020-2026 filter and the NULL check on rec_gpu_g3d.
+
+-- Design: idx_games_year_rec leads with release_year, which serves the
+-- BETWEEN 2020 AND 2026 range filter. rec_gpu_g3d is the second column because it
+-- is the only other column Query 4 reads, which makes the index covering: the
+-- query can be answered from the index alone (Index Only Scan) without visiting
+-- the table. The WHERE rec_gpu_g3d IS NOT NULL clause makes the index partial: it
+-- skips the roughly 62% of games with no recommended spec, so the index is
+-- smaller, and it matches the predicate already written in modern_games.
+
+-- Tested and rejected: an index on gpus (type, g3dmark) for Query 3 had no
+-- measurable effect, 9.4 ms before and 9.7 ms after, which is within run-to-run
+-- noise. The gpus table has only 1,381 rows, so scanning it is already cheap, and
+-- most of Query 3's cost is the ILIKE '%pattern%' scan of games, which a B-tree
+-- index cannot serve because of the leading wildcard. Since it gave no benefit
+-- and adds write overhead, the index was dropped:
+-- DROP INDEX idx_gpus_type_g3d;
+
+-- Limits: with only about 16,600 games the gain from idx_games_year_rec is
+-- small in absolute terms, and it grows with table size. A trigram index could
+-- speed up the game-name lookup in Query 3 if the pg_trgm extension is allowed:
+-- CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- CREATE INDEX idx_games_name_trgm ON games USING gin (name gin_trgm_ops);
+
+-- RESULT (EXPLAIN ANALYZE):
+-- Query   | Change                                  | Before (ms) | After (ms)
+-- Query 4 | idx_games_year_rec added                | 9.6         | 4.7
+-- Query 3 | idx_gpus_type_g3d added (then dropped)  | 9.4         | 9.7
