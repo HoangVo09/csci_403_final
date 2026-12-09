@@ -1,4 +1,5 @@
 import getpass
+from model import predict_fps
 
 # Change USE_PG8000 to False and set the pyscopg version if you want to use
 # pyscopg 2 or 3.
@@ -46,7 +47,8 @@ while (exit_loop != USER_EXIT):
     Alternatively, would you like to see which games can be run on a specific GPU? Enter 1
     Would you like to save/view your configuration? Enter 2
     Would you like to delete your configuration? Enter 3
-    Would you like to exit? Enter 4""")
+    Would you like to predict 1080p High FPS for a game and GPU? Enter 4
+    Would you like to exit? Enter 5""")
     selection = input("Selection: ")
     if (int(selection) == 0):
         games = []
@@ -94,8 +96,20 @@ while (exit_loop != USER_EXIT):
         cursor.execute("DELETE FROM user_configs WHERE user_id = %s", [login])
         print("Removed user information from database")
     elif (int(selection) == 4):
+        game_name = input("Enter game name: ")
+        gpu_name = input("Enter GPU name: ")
+        result = predict_fps(db, game_name, gpu_name)
+        if result is not None:
+            matched_game, matched_gpu, g3d, fps = result
+            print(f"\nGame: {matched_game}")
+            print(f"GPU:  {matched_gpu} (G3DMark: {g3d})")
+            print(f"Predicted 1080p High FPS: {fps:.1f} FPS")
+    elif (int(selection) == 5):
         exit_loop = y
     else:
         retry = input("\nInvalid selection entered, would you like to try again? \n Enter (y/N) ")
         if (retry == USER_EXIT):
             exit_loop = 'y'
+
+if __name__ == "__main__":
+    run_gpu_rec_handler()
