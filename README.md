@@ -63,7 +63,7 @@ Use Options 0–4 to query compatible GPUs, check runnable games, manage saved c
 
    ```bash
    python visualization.py
-   Dataset Attribution
+Dataset Attribution
 ## This project uses data licensed under Creative Commons Attribution from Zenodo:
 
 PCGameBenchmarks. (2026). PC Game System Requirements & Estimated FPS by GPU (Versions 2026-11-01) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.23850645
