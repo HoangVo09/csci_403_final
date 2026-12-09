@@ -32,21 +32,21 @@ This project analyzes over 17,000 PC games and 1,380+ GPUs stored in PostgreSQL 
    pip install numpy pandas psycopg2-binary scikit-learn matplotlib joblib
    Train, evaluate, and save the ML model:
 
-Bash
-python model.py
-Enter your ada.mines.edu PostgreSQL username and password when prompted. This generates best_fps_model.joblib and model_results.joblib locally.
+   ```bash
+   python model.py
+   Enter your ada.mines.edu PostgreSQL username and password when prompted. This generates best_fps_model.joblib and model_results.joblib locally.
 
-Launch the interactive GPU & FPS Advisor CLI:
+2. **Launch the interactive GPU & FPS Advisor CLI:**
 
-Bash
-python gpu_rec_handler.py
-Use Options 0–4 to query compatible GPUs, check runnable games, manage saved configurations, or predict 1080p High FPS for any game and GPU pair.
+   ```bash
+   python gpu_rec_handler.py
+   Use Options 0–4 to query compatible GPUs, check runnable games, manage saved configurations, or predict 1080p High FPS for any game and GPU pair.
 
-Generate post-prediction model & historical trend visualizations:
+3. **Generate post-prediction model & historical trend visualizations:**
 
-Bash
-python visualization.py
-Dataset Attribution
-This project uses data licensed under Creative Commons Attribution from Zenodo:
+   ```bash
+   python visualization.py
+   Dataset Attribution
+4. **This project uses data licensed under Creative Commons Attribution from Zenodo:**
 
 PCGameBenchmarks. (2026). PC Game System Requirements & Estimated FPS by GPU (Versions 2026-11-01) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.23850645
